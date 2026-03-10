@@ -1,0 +1,1511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chronos-2 Architecture Deep Dive</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        h1 {
+            text-align: center;
+            color: #667eea;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .architecture-diagram {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            margin: 30px 0;
+        }
+
+        .layer {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            border-radius: 15px;
+            padding: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 2px solid #667eea;
+        }
+
+        .layer:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);
+        }
+
+        .layer.expanded {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .layer-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 1.3em;
+            font-weight: bold;
+        }
+
+        .layer-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .layer-icon {
+            font-size: 1.5em;
+        }
+
+        .expand-icon {
+            transition: transform 0.3s ease;
+            font-size: 1.5em;
+        }
+
+        .layer.expanded .expand-icon {
+            transform: rotate(180deg);
+        }
+
+        .layer-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.5s ease;
+            margin-top: 0;
+        }
+
+        .layer.expanded .layer-content {
+            max-height: 3000px;
+            margin-top: 20px;
+        }
+
+        .layer-description {
+            margin-bottom: 15px;
+            line-height: 1.6;
+        }
+
+        .sub-component {
+            background: rgba(255, 255, 255, 0.1);
+            border-left: 4px solid rgba(255, 255, 255, 0.5);
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+        }
+
+        .layer:not(.expanded) .sub-component {
+            background: rgba(102, 126, 234, 0.1);
+            border-left-color: #667eea;
+            color: #333;
+        }
+
+        .sub-component h3 {
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+
+        .formula {
+            background: rgba(0, 0, 0, 0.1);
+            padding: 10px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            margin: 10px 0;
+            overflow-x: auto;
+        }
+
+        .code-block {
+            background: rgba(0, 0, 0, 0.8);
+            color: #4fc3f7;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+            margin: 10px 0;
+            overflow-x: auto;
+        }
+
+        .highlight {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-weight: bold;
+        }
+
+        .key-features {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 15px 0;
+        }
+
+        .feature-card {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .layer:not(.expanded) .feature-card {
+            background: rgba(102, 126, 234, 0.1);
+        }
+
+        .feature-card h4 {
+            margin-bottom: 8px;
+            font-size: 1em;
+        }
+
+        .flow-diagram {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+
+        .flow-box {
+            background: rgba(255, 255, 255, 0.15);
+            padding: 12px 20px;
+            border-radius: 8px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            font-weight: 500;
+        }
+
+        .layer:not(.expanded) .flow-box {
+            background: rgba(102, 126, 234, 0.15);
+            border-color: #667eea;
+            color: #333;
+        }
+
+        .flow-arrow {
+            font-size: 1.5em;
+            font-weight: bold;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin: 15px 0;
+        }
+
+        .stat-box {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .layer:not(.expanded) .stat-box {
+            background: rgba(102, 126, 234, 0.1);
+        }
+
+        .stat-value {
+            font-size: 1.8em;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            opacity: 0.8;
+        }
+
+        .info-box {
+            background: rgba(255, 193, 7, 0.2);
+            border-left: 4px solid #ffc107;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 5px;
+        }
+
+        .layer.expanded .info-box {
+            background: rgba(255, 255, 255, 0.15);
+            border-left-color: rgba(255, 255, 255, 0.7);
+        }
+
+        .legend {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin: 30px 0;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .legend-color {
+            width: 30px;
+            height: 30px;
+            border-radius: 5px;
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 1.8em;
+            }
+
+            .layer-header {
+                font-size: 1.1em;
+            }
+
+            .key-features {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Chronos-2 Architecture</h1>
+        <p class="subtitle">From Univariate to Universal Time Series Forecasting</p>
+        
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-color" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);"></div>
+                <span>Click to expand each layer</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #4fc3f7;"></div>
+                <span>Code Examples</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #ffc107;"></div>
+                <span>Key Information</span>
+            </div>
+        </div>
+
+        <div class="architecture-diagram">
+            
+            <!-- Overview Layer -->
+            <div class="layer" onclick="toggleLayer(this)">
+                <div class="layer-header">
+                    <div class="layer-title">
+                        <span class="layer-icon">🎯</span>
+                        <span>Overview & Key Capabilities</span>
+                    </div>
+                    <span class="expand-icon">▼</span>
+                </div>
+                <div class="layer-content">
+                    <div class="layer-description">
+                        Chronos-2 is a 120M-parameter, encoder-only transformer foundation model for zero-shot time series forecasting. 
+                        It supports univariate, multivariate, and covariate-informed forecasting within a unified architecture.
+                    </div>
+
+                    <div class="stats-grid">
+                        <div class="stat-box">
+                            <div class="stat-value">120M</div>
+                            <div class="stat-label">Parameters</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-value">8,192</div>
+                            <div class="stat-label">Max Context Length</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-value">300/s</div>
+                            <div class="stat-label">Forecasts per Second</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-value">21</div>
+                            <div class="stat-label">Quantile Levels</div>
+                        </div>
+                    </div>
+
+                    <div class="key-features">
+                        <div class="feature-card">
+                            <h4>📊 Univariate</h4>
+                            <p>Single time series forecasting</p>
+                        </div>
+                        <div class="feature-card">
+                            <h4>📈 Multivariate</h4>
+                            <p>Multiple co-evolving series</p>
+                        </div>
+                        <div class="feature-card">
+                            <h4>🔮 Covariate-Informed</h4>
+                            <p>Past-only & known future covariates</p>
+                        </div>
+                        <div class="feature-card">
+                            <h4>🎓 In-Context Learning</h4>
+                            <p>Cross-learning across series</p>
+                        </div>
+                    </div>
+
+                    <div class="info-box">
+                        <strong>💡 Key Innovation:</strong> Group attention mechanism enables information sharing across related time series,
+                        making Chronos-2 the first foundation model to effectively handle covariates and multivariate forecasting in zero-shot setting.
+                    </div>
+
+                    <div class="code-block">
+# Quick Start Example
+from chronos import Chronos2Pipeline
+
+pipeline = Chronos2Pipeline.from_pretrained(
+    "amazon/chronos-2", 
+    device_map="cuda"
+)
+
+predictions = pipeline.predict_df(
+    context_df,
+    prediction_length=24,
+    quantile_levels=[0.1, 0.5, 0.9]
+)
+                    </div>
+                </div>
+            </div>
+
+            <!-- Input Processing Layer -->
+            <div class="layer" onclick="toggleLayer(this)">
+                <div class="layer-header">
+                    <div class="layer-title">
+                        <span class="layer-icon">📥</span>
+                        <span>1. Input Processing & Scaling</span>
+                    </div>
+                    <span class="expand-icon">▼</span>
+                </div>
+                <div class="layer-content">
+                    <div class="layer-description">
+                        The input processing stage prepares raw time series data for the model by constructing input matrices,
+                        normalizing values, and handling categorical covariates.
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>🔧 Input Construction</h3>
+                        <p>Chronos-2 processes two main input types:</p>
+                        <ul style="margin-left: 20px; line-height: 1.8;">
+                            <li><strong>Historical Context (𝑽):</strong> [v₁, ..., vₜ] where vₜ ∈ ℝ^(D+M)</li>
+                            <li><strong>Future Values (𝑾):</strong> [wₜ₊₁, ..., wₜ₊ₕ] containing known covariates</li>
+                        </ul>
+                        <p style="margin-top: 10px;">D = number of target dimensions, M = number of covariates</p>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>🎯 Robust Scaling Mechanism</h3>
+                        <p>Two-stage normalization process for stable training:</p>
+                        
+                        <div class="formula">
+Step 1: Standardization
+ṽₜ,ₐ = (vₜ,ₐ - μₐ) / σₐ
+
+Step 2: sinh⁻¹ transformation (log-like, handles outliers)
+ũₜ,ₐ = sinh⁻¹(ṽₜ,ₐ)
+                        </div>
+
+                        <div class="info-box">
+                            <strong>Why sinh⁻¹?</strong> This transformation stabilizes variance and reduces the influence of extreme values,
+                            borrowed from econometrics for handling heavy-tailed distributions.
+                        </div>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>🏷️ Categorical Covariate Handling</h3>
+                        <ul style="margin-left: 20px; line-height: 1.8;">
+                            <li><strong>Univariate targets:</strong> Target encoding (maps category to numerical value based on target relationship)</li>
+                            <li><strong>Multivariate targets:</strong> Ordinal encoding (assigns unique integer to each category)</li>
+                        </ul>
+                    </div>
+
+                    <div class="flow-diagram">
+                        <div class="flow-box">Raw Time Series</div>
+                        <span class="flow-arrow">→</span>
+                        <div class="flow-box">Concatenate Y & X</div>
+                        <span class="flow-arrow">→</span>
+                        <div class="flow-box">Standardize</div>
+                        <span class="flow-arrow">→</span>
+                        <div class="flow-box">sinh⁻¹ Transform</div>
+                        <span class="flow-arrow">→</span>
+                        <div class="flow-box">Normalized Input 𝑼</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tokenization Layer -->
+            <div class="layer" onclick="toggleLayer(this)">
+                <div class="layer-header">
+                    <div class="layer-title">
+                        <span class="layer-icon">🔤</span>
+                        <span>2. Tokenization & Patching</span>
+                    </div>
+                    <span class="expand-icon">▼</span>
+                </div>
+                <div class="layer-content">
+                    <div class="layer-description">
+                        Tokenization converts normalized time series into patch-based embeddings that the transformer can process efficiently.
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>📍 Meta Features Addition</h3>
+                        <p>Two critical meta features are added to each dimension:</p>
+                        
+                        <div class="feature-card" style="margin: 15px 0;">
+                            <h4>Time Index (𝒋)</h4>
+                            <div class="formula" style="background: rgba(0,0,0,0.1); margin-top: 10px;">
+𝒋 = [-T/C, -(T-1)/C, ..., 0, ..., (H-1)/C]
+                            </div>
+                            <p style="margin-top: 10px;">C = maximum context length (8192 for Chronos-2)</p>
+                            <p>Encodes relative temporal position for patch-based processing</p>
+                        </div>
+
+                        <div class="feature-card" style="margin: 15px 0;">
+                            <h4>Mask Vector (𝒎)</h4>
+                            <p>Binary indicator: 1 = observed, 0 = missing/future</p>
+                            <ul style="margin-left: 20px; text-align: left; line-height: 1.8;">
+                                <li>Indicates missing values in historical data</li>
+                                <li>Specifies future-known covariates</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>🧩 Patch-Based Embedding</h3>
+                        
+                        <div class="flow-diagram">
+                            <div class="flow-box">Input Sequence</div>
+                            <span class="flow-arrow">→</span>
+                            <div class="flow-box">Split into Patches (size P)</div>
+                            <span class="flow-arrow">→</span>
+                            <div class="flow-box">Concatenate [𝒖̄ₚ, 𝒋̄ₚ, 𝒎̄ₚ]</div>
+                            <span class="flow-arrow">→</span>
+                            <div class="flow-box">ResNet Embedding</div>
+                        </div>
+
+                        <div class="formula">
+Embedding Function: f^in_φ : ℝ^(3P) → ℝ^D_model
+
+𝒉ₚ = f^in_φ([𝒖̄ₚ, 𝒋̄ₚ, 𝒎̄ₚ])
+                        </div>
+
+                        <div class="info-box">
+                            <strong>Patching Benefits:</strong>
+                            <ul style="margin-left: 20px; margin-top: 10px; line-height: 1.8;">
+                                <li>Reduces sequence length for efficient processing</li>
+                                <li>Captures local temporal patterns within patches</li>
+                                <li>Enables longer context windows (8192 time steps)</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>🎭 Special Tokens</h3>
+                        <p><strong>REG Token:</strong> Inserted between context and future patches</p>
+                        <ul style="margin-left: 20px; line-height: 1.8;">
+                            <li>Acts as separator token</li>
+                            <li>Serves as attention sink (helps with long-context stability)</li>
+                        </ul>
+                    </div>
+
+                    <div class="code-block">
+# Patching Process (Conceptual)
+# Input: normalized sequence of length T
+# Patch size P
+
+num_patches = ceil(T / P)
+patches = split_into_chunks(sequence, P)
+
+for patch in patches:
+    # Add meta features
+    patch_with_meta = concatenate([
+        patch,           # Values
+        time_indices,    # Temporal position
+        mask            # Observation indicator
+    ])
+    
+    # Embed using residual network
+    embedding = resnet_embedding(patch_with_meta)
+                    </div>
+                </div>
+            </div>
+
+            <!-- Transformer Architecture Layer -->
+            <div class="layer" onclick="toggleLayer(this)">
+                <div class="layer-header">
+                    <div class="layer-title">
+                        <span class="layer-icon">🧠</span>
+                        <span>3. Core Transformer Architecture</span>
+                    </div>
+                    <span class="expand-icon">▼</span>
+                </div>
+                <div class="layer-content">
+                    <div class="layer-description">
+                        Chronos-2 uses an encoder-only transformer with alternating time and group attention layers,
+                        inspired by T5 architecture but adapted for time series.
+                    </div>
+
+                    <div class="stats-grid">
+                        <div class="stat-box">
+                            <div class="stat-value">T5-based</div>
+                            <div class="stat-label">Architecture</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-value">Encoder-Only</div>
+                            <div class="stat-label">Design</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-value">RoPE</div>
+                            <div class="stat-label">Position Embeddings</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-value">Alternating</div>
+                            <div class="stat-label">Attention Pattern</div>
+                        </div>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>⏰ Time Attention Layer</h3>
+                        <p>Standard self-attention along the temporal dimension</p>
+                        
+                        <div class="key-features">
+                            <div class="feature-card">
+                                <h4>Purpose</h4>
+                                <p>Aggregates information across patches within a single time series</p>
+                            </div>
+                            <div class="feature-card">
+                                <h4>Position Encoding</h4>
+                                <p>Rotary Position Embeddings (RoPE)</p>
+                            </div>
+                            <div class="feature-card">
+                                <h4>Scope</h4>
+                                <p>Operates on individual series independently</p>
+                            </div>
+                        </div>
+
+                        <div class="info-box">
+                            <strong>Why RoPE?</strong> Rotary Position Embeddings have become the de-facto standard in modern transformers
+                            (used in LLaMA, GPT-NeoX, etc.) due to better extrapolation to longer sequences than absolute or relative encodings.
+                        </div>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>👥 Group Attention Layer - The Key Innovation</h3>
+                        <p>This is the breakthrough mechanism that enables Chronos-2's universal forecasting capabilities.</p>
+
+                        <div class="layer-description" style="margin-top: 15px;">
+                            Group attention aggregates information <strong>across time series</strong> that belong to the same group at each patch index.
+                            The definition of a "group" is flexible and task-dependent.
+                        </div>
+
+                        <div class="key-features">
+                            <div class="feature-card">
+                                <h4>🔄 Single Series</h4>
+                                <p>Univariate forecasting - each series is its own group</p>
+                            </div>
+                            <div class="feature-card">
+                                <h4>🔗 Related Series</h4>
+                                <p>Cross-learning - share information across similar items</p>
+                            </div>
+                            <div class="feature-card">
+                                <h4>📊 Multivariate</h4>
+                                <p>All variates in one group for joint modeling</p>
+                            </div>
+                            <div class="feature-card">
+                                <h4>🎯 With Covariates</h4>
+                                <p>Targets + covariates in same group</p>
+                            </div>
+                        </div>
+
+                        <div class="formula">
+Group Attention Mechanism:
+
+Input: Embeddings H ∈ ℝ^(B×L×D_model)
+       Group IDs g ∈ ℝ^B
+
+1. Map group IDs to attention mask M ∈ {0,1}^(B×B)
+   M[i,j] = 1 if g[i] == g[j], else 0
+
+2. Apply masked attention across batch dimension
+   Attention(Q, K, V, M) where Q,K,V derived from H
+
+3. No positional embeddings (series within group have no order)
+                        </div>
+
+                        <div class="info-box">
+                            <strong>Memory Efficiency:</strong> Group attention has O(V) memory scaling where V is the total number of variates,
+                            unlike concatenation-based approaches with O(V²) scaling.
+                        </div>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>🔄 Transformer Block Structure</h3>
+                        
+                        <div class="flow-diagram">
+                            <div class="flow-box">Input Embeddings</div>
+                            <span class="flow-arrow">↓</span>
+                            <div class="flow-box">Time Attention + LayerNorm</div>
+                            <span class="flow-arrow">↓</span>
+                            <div class="flow-box">Group Attention + LayerNorm</div>
+                            <span class="flow-arrow">↓</span>
+                            <div class="flow-box">Feed-Forward + LayerNorm</div>
+                            <span class="flow-arrow">↓</span>
+                            <div class="flow-box">Next Block</div>
+                        </div>
+
+                        <p style="margin-top: 15px;">This pattern repeats for all transformer layers, alternating between temporal and cross-series aggregation.</p>
+                    </div>
+
+                    <div class="code-block">
+# Simplified Group Attention Implementation
+class GroupAttention(nn.Module):
+    def forward(self, embeddings, group_ids):
+        B, L, D = embeddings.shape
+        
+        # Create attention mask from group IDs
+        mask = (group_ids.unsqueeze(1) == 
+                group_ids.unsqueeze(0))  # [B, B]
+        
+        # Compute Q, K, V
+        Q = self.query_proj(embeddings)
+        K = self.key_proj(embeddings)
+        V = self.value_proj(embeddings)
+        
+        # Apply masked attention across batch dimension
+        # At each patch position, aggregate info from 
+        # all series in the same group
+        attention_scores = torch.einsum('bld,bkd->blk', Q, K)
+        attention_scores = attention_scores.masked_fill(
+            ~mask.unsqueeze(1), float('-inf')
+        )
+        attention_weights = F.softmax(
+            attention_scores / sqrt(D), dim=-1
+        )
+        
+        output = torch.einsum('blk,bkd->bld', 
+                             attention_weights, V)
+        return output
+                    </div>
+                </div>
+            </div>
+
+            <!-- Output Layer -->
+            <div class="layer" onclick="toggleLayer(this)">
+                <div class="layer-header">
+                    <div class="layer-title">
+                        <span class="layer-icon">📤</span>
+                        <span>4. Quantile Head & Output Generation</span>
+                    </div>
+                    <span class="expand-icon">▼</span>
+                </div>
+                <div class="layer-content">
+                    <div class="layer-description">
+                        The final layer produces multi-step-ahead quantile forecasts directly from the encoded representations.
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>🎯 Direct Multi-Step Forecasting</h3>
+                        <p>Unlike autoregressive approaches, Chronos-2 predicts multiple future steps in a single forward pass.</p>
+
+                        <div class="stats-grid">
+                            <div class="stat-box">
+                                <div class="stat-value">21</div>
+                                <div class="stat-label">Quantile Levels</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-value">H × D</div>
+                                <div class="stat-label">Forecast Dimensions</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-value">Direct</div>
+                                <div class="stat-label">Multi-step Method</div>
+                            </div>
+                        </div>
+
+                        <div class="formula">
+Output Shape: Ẑ ∈ ℝ^(H×D×|Q|)
+
+Where:
+  H = prediction horizon length
+  D = number of target dimensions
+  |Q| = 21 quantile levels
+
+Q = {0.01, 0.05, 0.1, 0.2, ..., 0.8, 0.9, 0.95, 0.99}
+                        </div>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>📊 Quantile Regression</h3>
+                        <p>The model outputs a rich probabilistic forecast with 21 quantiles, including extreme quantiles (0.01, 0.99) for:</p>
+                        <ul style="margin-left: 20px; line-height: 1.8;">
+                            <li>Better coverage of rare events</li>
+                            <li>Anomaly detection capabilities</li>
+                            <li>Risk-aware forecasting</li>
+                        </ul>
+
+                        <div class="info-box">
+                            <strong>More Quantiles = Better Distribution:</strong> 21 quantiles (vs typical 9) provide richer representation
+                            of the full predictive distribution, crucial for decision-making under uncertainty.
+                        </div>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>🔄 De-normalization Process</h3>
+                        <p>Transform model outputs back to original scale:</p>
+
+                        <div class="formula">
+Step 1: Inverse sinh⁻¹ transformation
+z̃^q_{t,d} = sinh(ẑ^q_{t,d})
+
+Step 2: Inverse standardization
+ŷ^q_{t,d} = μ_d + σ_d · z̃^q_{t,d}
+                        </div>
+
+                        <div class="flow-diagram">
+                            <div class="flow-box">Model Output ẑ</div>
+                            <span class="flow-arrow">→</span>
+                            <div class="flow-box">sinh(ẑ)</div>
+                            <span class="flow-arrow">→</span>
+                            <div class="flow-box">μ + σ·sinh(ẑ)</div>
+                            <span class="flow-arrow">→</span>
+                            <div class="flow-box">Final Forecast ŷ</div>
+                        </div>
+                    </div>
+
+                    <div class="code-block">
+# Forecast Generation
+def generate_forecast(model, context, covariates, H):
+    # Forward pass
+    embeddings = model.encode(context, covariates)
+    
+    # Extract future patches for target dimensions
+    future_embeddings = embeddings[:, -num_future_patches:, :]
+    
+    # Apply quantile head
+    forecasts = model.quantile_head(future_embeddings)
+    # Shape: [batch, H, D, 21]
+    
+    # De-normalize
+    for d in range(D):
+        forecasts[:, :, d, :] = (
+            mean[d] + std[d] * 
+            torch.sinh(forecasts[:, :, d, :])
+        )
+    
+    return forecasts
+                    </code-block>
+                </div>
+            </div>
+
+            <!-- Training Strategy Layer -->
+            <div class="layer" onclick="toggleLayer(this)">
+                <div class="layer-header">
+                    <div class="layer-title">
+                        <span class="layer-icon">🎓</span>
+                        <span>5. Training Strategy & Data</span>
+                    </div>
+                    <span class="expand-icon">▼</span>
+                </div>
+                <div class="layer-content">
+                    <div class="layer-description">
+                        Chronos-2's training leverages a combination of real and synthetic data with a two-stage training process.
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>📚 Training Data Composition</h3>
+                        
+                        <div class="key-features">
+                            <div class="feature-card">
+                                <h4>Real Univariate Data</h4>
+                                <p>Selected datasets from Chronos & GIFT-Eval corpora</p>
+                            </div>
+                            <div class="feature-card">
+                                <h4>Synthetic Univariate</h4>
+                                <p>TSI (Trend, Seasonality, Irregularity)<br>TCM (Temporal Causal Model)</p>
+                            </div>
+                            <div class="feature-card">
+                                <h4>Synthetic Multivariate</h4>
+                                <p>100% synthetic using multivariatizers</p>
+                            </div>
+                        </div>
+
+                        <div class="info-box">
+                            <strong>Key Finding:</strong> Models trained ONLY on synthetic data perform nearly as well as those with real data,
+                            suggesting synthetic data generation is key to future TSFMs.
+                        </div>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>🔄 Multivariatizers - Creating Multivariate Data</h3>
+                        <p>Novel concept: impose multivariate structure on univariate base generators</p>
+
+                        <div class="feature-card" style="margin: 15px 0;">
+                            <h4>Cotemporaneous Multivariatizers</h4>
+                            <p>Apply linear/nonlinear transformations at same time step</p>
+                            <ul style="text-align: left; margin-left: 20px; margin-top: 10px; line-height: 1.8;">
+                                <li>Creates instantaneous correlations</li>
+                                <li>Example: x₂(t) = f(x₁(t))</li>
+                            </ul>
+                        </div>
+
+                        <div class="feature-card" style="margin: 15px 0;">
+                            <h4>Sequential Multivariatizers</h4>
+                            <p>Induce dependencies across time</p>
+                            <ul style="text-align: left; margin-left: 20px; margin-top: 10px; line-height: 1.8;">
+                                <li>Lead-lag effects</li>
+                                <li>Cointegration relationships</li>
+                                <li>Example: x₂(t) = g(x₁(t-k))</li>
+                            </ul>
+                        </div>
+
+                        <div class="code-block">
+# Multivariatizer Example (Conceptual)
+class SequentialMultivariatizer:
+    def generate(self, base_generators):
+        # Sample from base univariate generators
+        series1 = base_generators[0].sample()
+        series2 = base_generators[1].sample()
+        
+        # Create lead-lag relationship
+        lag = random.randint(1, 10)
+        series2_dependent = (
+            0.7 * series1.shift(lag) + 
+            0.3 * series2
+        )
+        
+        # Return multivariate series
+        return stack([series1, series2_dependent])
+                        </code-block>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>🎯 Two-Stage Training Process</h3>
+                        
+                        <div class="stats-grid">
+                            <div class="stat-box">
+                                <div class="stat-value">Stage 1</div>
+                                <div class="stat-label">Context: 2048<br>Focus: Base Training</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-value">Stage 2</div>
+                                <div class="stat-label">Context: 8192<br>Focus: Long Context</div>
+                            </div>
+                        </div>
+
+                        <div class="info-box">
+                            <strong>Why Two Stages?</strong>
+                            <ul style="margin-left: 20px; margin-top: 10px; line-height: 1.8;">
+                                <li>Stage 1: Efficient base model training</li>
+                                <li>Stage 2: Enable long-term seasonality capture in high-frequency data</li>
+                                <li>Allows multi-patch outputs for long-horizon forecasts</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>📉 Training Objective</h3>
+                        <p>Quantile regression loss (pinball loss):</p>
+
+                        <div class="formula">
+L = Σ_{q∈Q} [q·max(z - ẑ^q, 0) + (1-q)·max(ẑ^q - z, 0)]
+
+Where:
+  q = quantile level (e.g., 0.1, 0.5, 0.9)
+  z = true normalized value
+  ẑ^q = predicted quantile
+                        </div>
+
+                        <ul style="margin-top: 15px; line-height: 1.8;">
+                            <li>Averaged over all forecast steps</li>
+                            <li>Computed only on target dimensions</li>
+                            <li>Known covariates and missing values excluded</li>
+                        </ul>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>🎲 Heterogeneous Task Training</h3>
+                        <p>Each batch contains mixed forecasting tasks:</p>
+
+                        <div class="flow-diagram">
+                            <div class="flow-box">Univariate Tasks</div>
+                            <div class="flow-box">Multivariate Tasks</div>
+                            <div class="flow-box">Tasks with Covariates</div>
+                        </div>
+
+                        <p style="margin-top: 15px;">Model infers task type from group IDs and future input availability, enabling true universal forecasting.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Inference Modes Layer -->
+            <div class="layer" onclick="toggleLayer(this)">
+                <div class="layer-header">
+                    <div class="layer-title">
+                        <span class="layer-icon">⚡</span>
+                        <span>6. Inference Modes & Applications</span>
+                    </div>
+                    <span class="expand-icon">▼</span>
+                </div>
+                <div class="layer-content">
+                    <div class="layer-description">
+                        Chronos-2 supports multiple inference modes by cleverly manipulating group IDs and future inputs.
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>1️⃣ Univariate Forecasting</h3>
+                        <div class="formula">
+Group IDs: g = (1, 2, 3, ..., B)  # Each series gets unique ID
+Future Inputs: W = [*, *, *, ...]  # All masked (no future info)
+
+Result: Independent predictions for each series
+                        </div>
+                        <div class="code-block">
+# Univariate mode - each series independent
+predictions = pipeline.predict_df(
+    context_df,
+    prediction_length=24,
+    # Each series gets unique group ID automatically
+)
+                        </div>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>2️⃣ Multivariate Forecasting</h3>
+                        <div class="formula">
+Group IDs: g = (1, 1, 1, 2, 2)  # Variates share group ID
+Future Inputs: W = [*, *, *, ...]  # All masked
+
+Result: Joint predictions capturing cross-variate dependencies
+                        </div>
+                        <p style="margin-top: 10px;">Example: Cloud infrastructure metrics (CPU, memory, I/O) forecasted jointly</p>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>3️⃣ Forecasting with Covariates</h3>
+                        <div class="formula">
+Group IDs: g = (1, 1, 1, 1)  # Target + covariates same group
+Future Inputs: 
+  Row 1 (target): [*, *, *, ...]        # Masked
+  Row 2 (past-only): [*, *, *, ...]    # Masked
+  Row 3 (known): [x_{T+1}, x_{T+2}, ...]  # Known future values
+
+Result: Predictions leveraging covariate information
+                        </div>
+
+                        <div class="code-block">
+# With covariates
+predictions = pipeline.predict_df(
+    context_df,
+    future_df=future_covariates_df,  # Known future values
+    prediction_length=24,
+    target="sales",
+    # Model automatically groups target + covariates
+)
+                        </code-block>
+
+                        <div class="info-box">
+                            <strong>Real-world Example:</strong> Retail demand forecasting with promotion calendar and weather forecasts as covariates.
+                        </div>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>4️⃣ Full Cross-Learning Mode</h3>
+                        <div class="formula">
+Group IDs: g = (1, 1, 1, ..., 1)  # All series in batch same group
+Future Inputs: Depends on task
+
+Result: Maximum information sharing - useful for:
+  • Cold-start scenarios
+  • Related time series (same product category, etc.)
+  • When training data distribution differs from test
+                        </div>
+                        <p style="margin-top: 10px;">Example: New distribution center leveraging patterns from existing facilities</p>
+                    </div>
+
+                    <div class="key-features">
+                        <div class="feature-card">
+                            <h4>⚡ Fast Inference</h4>
+                            <p>300 forecasts/sec on A10G GPU</p>
+                        </div>
+                        <div class="feature-card">
+                            <h4>💾 Efficient Memory</h4>
+                            <p>O(V) scaling vs O(V²)</p>
+                        </div>
+                        <div class="feature-card">
+                            <h4>🎯 Flexible Grouping</h4>
+                            <p>Task-specific grouping strategies</p>
+                        </div>
+                        <div class="feature-card">
+                            <h4>🚀 Production Ready</h4>
+                            <p>Available on AWS SageMaker</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Performance Layer -->
+            <div class="layer" onclick="toggleLayer(this)">
+                <div class="layer-header">
+                    <div class="layer-title">
+                        <span class="layer-icon">🏆</span>
+                        <span>7. Performance & Benchmarks</span>
+                    </div>
+                    <span class="expand-icon">▼</span>
+                </div>
+                <div class="layer-content">
+                    <div class="layer-description">
+                        Chronos-2 achieves state-of-the-art zero-shot performance across three comprehensive benchmarks.
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>📊 fev-bench Results (100 tasks)</h3>
+                        <div class="stats-grid">
+                            <div class="stat-box">
+                                <div class="stat-value">90.7%</div>
+                                <div class="stat-label">Win Rate</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-value">47.3%</div>
+                                <div class="stat-label">Skill Score</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-value">#1</div>
+                                <div class="stat-label">Rank</div>
+                            </div>
+                        </div>
+
+                        <div class="info-box">
+                            <strong>Coverage:</strong> Univariate (32 tasks), Multivariate (26 tasks), With Covariates (42 tasks)
+                            <br><strong>Largest gains</strong> on covariate-informed tasks - 20+ percentage point improvement over baselines
+                        </div>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>🎯 GIFT-Eval Results (97 tasks)</h3>
+                        <p>Focus: High-frequency time series and long-horizon forecasting</p>
+                        <div class="stats-grid">
+                            <div class="stat-box">
+                                <div class="stat-value">81.9%</div>
+                                <div class="stat-label">Win Rate (WQL)</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-value">83.8%</div>
+                                <div class="stat-label">Win Rate (MASE)</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>⚡ Chronos Benchmark II (27 tasks)</h3>
+                        <p>Focus: Short-history scenarios</p>
+                        <div class="stats-grid">
+                            <div class="stat-box">
+                                <div class="stat-value">79.8%</div>
+                                <div class="stat-label">Win Rate (WQL)</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-value">46.6%</div>
+                                <div class="stat-label">Skill Score</div>
+                            </div>
+                        </div>
+                        <p style="margin-top: 15px;">ICL provides biggest improvements here - cross-learning helps with limited history</p>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>💡 Key Performance Insights</h3>
+                        <div class="key-features">
+                            <div class="feature-card">
+                                <h4>Covariate Tasks</h4>
+                                <p>Largest performance gains<br>20+ points above baselines</p>
+                            </div>
+                            <div class="feature-card">
+                                <h4>Multivariate</h4>
+                                <p>Modest ICL gains<br>Already strong univariate</p>
+                            </div>
+                            <div class="feature-card">
+                                <h4>Short History</h4>
+                                <p>Cross-learning shines<br>Big ICL improvements</p>
+                            </div>
+                            <div class="feature-card">
+                                <h4>vs Chronos-Bolt</h4>
+                                <p>90%+ win rate<br>Significant upgrade</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>🔬 Ablation Study Results</h3>
+                        
+                        <div class="feature-card" style="margin: 15px 0;">
+                            <h4>Small Model (28M params)</h4>
+                            <p>Nearly matches base performance on GIFT-Eval (1% lower skill score)</p>
+                            <p>✅ 2× faster inference - great for CPU/low-resource deployment</p>
+                        </div>
+
+                        <div class="feature-card" style="margin: 15px 0;">
+                            <h4>Synthetic Data Only</h4>
+                            <p>Performs only slightly worse than real+synthetic mix</p>
+                            <p>✅ Suggests synthetic data sufficient for TSFM pretraining</p>
+                        </div>
+
+                        <div class="feature-card" style="margin: 15px 0;">
+                            <h4>Long Context Post-training</h4>
+                            <p>Biggest gains on high-frequency data (GIFT-Eval)</p>
+                            <p>✅ Essential for capturing long seasonal patterns</p>
+                        </div>
+                    </div>
+
+                    <div class="info-box">
+                        <strong>Production Validation:</strong> Energy price forecasting and retail demand forecasting case studies
+                        show substantial improvements when covariates (load, weather, promotions, holidays) are included.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Technical Innovations Layer -->
+            <div class="layer" onclick="toggleLayer(this)">
+                <div class="layer-header">
+                    <div class="layer-title">
+                        <span class="layer-icon">💡</span>
+                        <span>8. Key Technical Innovations</span>
+                    </div>
+                    <span class="expand-icon">▼</span>
+                </div>
+                <div class="layer-content">
+                    <div class="layer-description">
+                        Summary of the breakthrough innovations that make Chronos-2 a universal forecasting model.
+                    </div>
+
+                    <div class="key-features">
+                        <div class="feature-card">
+                            <h4>🔄 Group Attention</h4>
+                            <p>Flexible cross-series information aggregation</p>
+                            <ul style="text-align: left; margin-left: 20px; margin-top: 10px; line-height: 1.6; font-size: 0.9em;">
+                                <li>O(V) memory scaling</li>
+                                <li>Task-agnostic design</li>
+                                <li>Enables ICL capabilities</li>
+                            </ul>
+                        </div>
+
+                        <div class="feature-card">
+                            <h4>📊 Multivariatizers</h4>
+                            <p>Synthetic multivariate data generation</p>
+                            <ul style="text-align: left; margin-left: 20px; margin-top: 10px; line-height: 1.6; font-size: 0.9em;">
+                                <li>Cotemporaneous dependencies</li>
+                                <li>Sequential relationships</li>
+                                <li>Diverse structure types</li>
+                            </ul>
+                        </div>
+
+                        <div class="feature-card">
+                            <h4>🎯 Universal Architecture</h4>
+                            <p>Single model, multiple tasks</p>
+                            <ul style="text-align: left; margin-left: 20px; margin-top: 10px; line-height: 1.6; font-size: 0.9em;">
+                                <li>Univariate forecasting</li>
+                                <li>Multivariate forecasting</li>
+                                <li>Covariate-informed</li>
+                            </ul>
+                        </div>
+
+                        <div class="feature-card">
+                            <h4>⚡ Direct Multi-step</h4>
+                            <p>Efficient long-horizon forecasting</p>
+                            <ul style="text-align: left; margin-left: 20px; margin-top: 10px; line-height: 1.6; font-size: 0.9em;">
+                                <li>Patch-based approach</li>
+                                <li>No autoregression</li>
+                                <li>250× faster than Chronos-1</li>
+                            </ul>
+                        </div>
+
+                        <div class="feature-card">
+                            <h4>📈 Rich Quantiles</h4>
+                            <p>21 quantile levels for better uncertainty</p>
+                            <ul style="text-align: left; margin-left: 20px; margin-top: 10px; line-height: 1.6; font-size: 0.9em;">
+                                <li>Extreme quantiles (0.01, 0.99)</li>
+                                <li>Anomaly detection</li>
+                                <li>Risk-aware forecasting</li>
+                            </ul>
+                        </div>
+
+                        <div class="feature-card">
+                            <h4>🛡️ Robust Scaling</h4>
+                            <p>sinh⁻¹ transformation for stability</p>
+                            <ul style="text-align: left; margin-left: 20px; margin-top: 10px; line-height: 1.6; font-size: 0.9em;">
+                                <li>Handles outliers</li>
+                                <li>Stabilizes variance</li>
+                                <li>From econometrics</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>🔑 Why These Innovations Matter</h3>
+                        
+                        <div class="info-box">
+                            <strong>Before Chronos-2:</strong>
+                            <ul style="margin-left: 20px; margin-top: 10px; line-height: 1.8;">
+                                <li>Most TSFMs limited to univariate forecasting</li>
+                                <li>Covariates mostly ignored or poorly handled</li>
+                                <li>Multivariate support with O(V²) memory scaling</li>
+                                <li>Limited zero-shot generalization on covariate tasks</li>
+                            </ul>
+                        </div>
+
+                        <div class="info-box" style="margin-top: 15px;">
+                            <strong>After Chronos-2:</strong>
+                            <ul style="margin-left: 20px; margin-top: 10px; line-height: 1.8;">
+                                <li>✅ True universal forecasting - one model, any task</li>
+                                <li>✅ State-of-the-art on covariate-informed tasks</li>
+                                <li>✅ Efficient O(V) memory scaling</li>
+                                <li>✅ 90%+ win rate against previous best models</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>🚀 Future Directions</h3>
+                        <ul style="line-height: 1.8;">
+                            <li><strong>Multimodal Inputs:</strong> Extend to text, images as covariates</li>
+                            <li><strong>Retrieval-Augmented:</strong> Use embeddings for intelligent grouping</li>
+                            <li><strong>Synthetic Data:</strong> Further improvements in generation quality</li>
+                            <li><strong>Domain-Specific:</strong> Specialized variants for finance, energy, etc.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Implementation Guide Layer -->
+            <div class="layer" onclick="toggleLayer(this)">
+                <div class="layer-header">
+                    <div class="layer-title">
+                        <span class="layer-icon">🛠️</span>
+                        <span>9. Implementation & Usage Guide</span>
+                    </div>
+                    <span class="expand-icon">▼</span>
+                </div>
+                <div class="layer-content">
+                    <div class="layer-description">
+                        Practical guide for using Chronos-2 in your projects.
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>📦 Installation</h3>
+                        <div class="code-block">
+# Install via pip
+pip install chronos-forecasting
+
+# Or for development
+git clone https://github.com/amazon-science/chronos-forecasting
+cd chronos-forecasting
+pip install -e .
+                        </div>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>🚀 Basic Usage Examples</h3>
+                        
+                        <h4 style="margin-top: 15px;">Example 1: Simple Univariate Forecasting</h4>
+                        <div class="code-block">
+import pandas as pd
+from chronos import Chronos2Pipeline
+
+# Load model
+pipeline = Chronos2Pipeline.from_pretrained(
+    "amazon/chronos-2",
+    device_map="cuda"  # or "cpu"
+)
+
+# Prepare data (DataFrame with columns: id, timestamp, target)
+context_df = pd.DataFrame({
+    'id': ['series_1'] * 100,
+    'timestamp': pd.date_range('2023-01-01', periods=100, freq='D'),
+    'target': np.random.randn(100).cumsum()
+})
+
+# Generate forecast
+predictions = pipeline.predict_df(
+    context_df,
+    prediction_length=30,
+    quantile_levels=[0.1, 0.5, 0.9],
+    id_column='id',
+    timestamp_column='timestamp',
+    target='target'
+)
+
+# predictions contains: timestamp, id, predictions (median),
+# and quantile columns (0.1, 0.9, etc.)
+                        </div>
+
+                        <h4 style="margin-top: 20px;">Example 2: With Known Future Covariates</h4>
+                        <div class="code-block">
+# Context with historical data + covariates
+context_df = pd.DataFrame({
+    'id': ['store_1'] * 100,
+    'timestamp': pd.date_range('2023-01-01', periods=100),
+    'sales': sales_data,
+    'temperature': temp_data,
+    'is_holiday': holiday_flags
+})
+
+# Future covariates (known in advance)
+future_df = pd.DataFrame({
+    'id': ['store_1'] * 30,
+    'timestamp': pd.date_range('2023-04-11', periods=30),
+    'temperature': forecasted_temp,
+    'is_holiday': future_holidays
+})
+
+# Forecast
+predictions = pipeline.predict_df(
+    context_df,
+    future_df=future_df,  # Provide future covariates
+    prediction_length=30,
+    quantile_levels=[0.1, 0.5, 0.9],
+    target='sales'  # What to predict
+)
+                        </div>
+
+                        <h4 style="margin-top: 20px;">Example 3: Multivariate Forecasting</h4>
+                        <div class="code-block">
+# Multiple targets in wide format
+context_df = pd.DataFrame({
+    'timestamp': pd.date_range('2023-01-01', periods=100),
+    'cpu_usage': cpu_data,
+    'memory_usage': memory_data,
+    'io_throughput': io_data
+})
+
+# Forecast all three jointly
+predictions = pipeline.predict_df(
+    context_df,
+    prediction_length=24,
+    timestamp_column='timestamp',
+    target=['cpu_usage', 'memory_usage', 'io_throughput']
+)
+# Returns predictions for all three metrics
+                        </div>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>☁️ Production Deployment</h3>
+                        
+                        <div class="info-box">
+                            <strong>AWS SageMaker Deployment:</strong> For production use, deploy on SageMaker JumpStart
+                        </div>
+
+                        <div class="code-block">
+# Deploy to SageMaker (from the tutorial notebook)
+from sagemaker.jumpstart.model import JumpStartModel
+
+model = JumpStartModel(
+    model_id="amazon-chronos-2-base",
+    region="us-east-1"
+)
+
+# Deploy with custom instance
+predictor = model.deploy(
+    initial_instance_count=1,
+    instance_type="ml.g5.xlarge",
+    endpoint_name="chronos-2-endpoint"
+)
+
+# Use for inference
+response = predictor.predict({
+    "instances": [{"data": time_series_data}],
+    "configuration": {
+        "prediction_length": 24,
+        "quantile_levels": [0.1, 0.5, 0.9]
+    }
+})
+                        </div>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>⚙️ Configuration Options</h3>
+                        
+                        <div class="stats-grid">
+                            <div class="stat-box">
+                                <div class="stat-value">prediction_length</div>
+                                <div class="stat-label">Forecast horizon</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-value">quantile_levels</div>
+                                <div class="stat-label">Uncertainty bounds</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-value">num_samples</div>
+                                <div class="stat-label">For sampling-based</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-value">batch_size</div>
+                                <div class="stat-label">Inference efficiency</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="sub-component">
+                        <h3>📊 Available Models</h3>
+                        
+                        <div class="key-features">
+                            <div class="feature-card">
+                                <h4>Chronos-2 Base</h4>
+                                <p>120M params</p>
+                                <p>Best performance</p>
+                            </div>
+                            <div class="feature-card">
+                                <h4>Chronos-2 Small</h4>
+                                <p>28M params</p>
+                                <p>Fast inference</p>
+                            </div>
+                            <div class="feature-card">
+                                <h4>Chronos-Bolt</h4>
+                                <p>9M-205M params</p>
+                                <p>Univariate only</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <div style="margin-top: 40px; padding: 20px; background: #f5f7fa; border-radius: 10px; text-align: center;">
+            <h3 style="color: #667eea; margin-bottom: 10px;">📚 Additional Resources</h3>
+            <p style="margin: 5px 0;"><strong>Paper:</strong> <a href="https://arxiv.org/abs/2510.15821" target="_blank">Chronos-2: From Univariate to Universal Forecasting</a></p>
+            <p style="margin: 5px 0;"><strong>Code:</strong> <a href="https://github.com/amazon-science/chronos-forecasting" target="_blank">GitHub Repository</a></p>
+            <p style="margin: 5px 0;"><strong>Models:</strong> <a href="https://huggingface.co/amazon/chronos-2" target="_blank">HuggingFace Hub</a></p>
+            <p style="margin: 5px 0;"><strong>Tutorial:</strong> <a href="https://github.com/amazon-science/chronos-forecasting/blob/main/notebooks/chronos-2-quickstart.ipynb" target="_blank">Quick Start Notebook</a></p>
+        </div>
+    </div>
+
+    <script>
+        function toggleLayer(element) {
+            element.classList.toggle('expanded');
+        }
+
+        // Add keyboard navigation
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.layer.expanded').forEach(layer => {
+                    layer.classList.remove('expanded');
+                });
+            }
+        });
+    </script>
+</body>
+</html>
